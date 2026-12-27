@@ -270,6 +270,18 @@ func (cell *xlsxC) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	return d.DecodeElement((*plainCell)(cell), &start)
 }
 
+// UnmarshalXML drops the spare capacity left by appending cells one by one
+// during worksheet decoding, since the rows stay in memory with the worksheet.
+// A small amount of spare capacity is kept, as it isn't worth a copy.
+func (row *xlsxRow) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	type plainRow xlsxRow
+	err := d.DecodeElement((*plainRow)(row), &start)
+	if cells := len(row.C); cap(row.C)-cells > cells/8 {
+		row.C = append(make([]xlsxC, 0, cells), row.C...)
+	}
+	return err
+}
+
 // cellXMLAttrHandler parse the cell XML element attributes of the worksheet.
 func (cell *xlsxC) cellXMLAttrHandler(start *xml.StartElement) error {
 	for _, attr := range start.Attr {
