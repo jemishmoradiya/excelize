@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -1281,6 +1282,19 @@ func TestCellXMLHandler(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestRowUnmarshalXML(t *testing.T) {
+	for _, cols := range []int{0, 1, 5, 10, 24, 50} {
+		var row xlsxRow
+		assert.NoError(t, xml.Unmarshal([]byte(`<row r="1" ht="20">`+strings.Repeat(`<c><v>1</v></c>`, cols)+`</row>`), &row))
+		assert.Equal(t, 1, row.R)
+		assert.Equal(t, 20.0, *row.Ht)
+		assert.Len(t, row.C, cols)
+		assert.LessOrEqual(t, cap(row.C), cols+cols/8)
+	}
+	// Test unmarshal a row with an unclosed cell element
+	assert.Error(t, xml.Unmarshal([]byte(`<row r="1"><c><v>1</v></row>`), &xlsxRow{}))
 }
 
 func BenchmarkRows(b *testing.B) {
